@@ -19,7 +19,7 @@ class Station:
 
     @property
     def true_bearing(self):
-        return self.df.theta
+        return self.df.bearing
 
 
 def triangulate(positions, bearings):
@@ -45,34 +45,57 @@ def create_stations(size):
 
 def draw(ax, size, stations, emitter, estimate):
     ax.clear()
-    ax.set_xlim(-0.2*size, 1.2*size)
-    ax.set_ylim(-0.2*size, 1.2*size)
+    ax.set_xlim(-0.25*size, 1.25*size)
+    ax.set_ylim(-0.25*size, 1.25*size)
+    ax.set_aspect("equal")
+    ax.grid(alpha=0.5)
+    ax.set_xlabel("x (m)"); ax.set_ylabel("y (m)")
+    info_box = []
 
     pos = np.array([s.pos for s in stations])
     for p, s, color in zip(pos, stations, ["blue", "purple", "brown"]):
         ax.plot(*p, "^", ms=10, color=color)
+        ax.annotate(s.name, s.pos, color=color, textcoords="offset points", xytext=(-10, 10), weight="bold")
         ax.plot([p[0], emitter[0]], [p[1], emitter[1]], ":", color="grey")
         u = np.array([np.cos(np.deg2rad(s.df.estimate_deg)), np.sin(np.deg2rad(s.df.estimate_deg))])
         ax.plot([p[0], p[0] + 3*size * u[0]], [p[1], p[1] + 3*size * u[1]], color=color)
+        info_box.append(f"{s.name}: true: {np.rad2deg(s.true_bearing):.1f}° estimated: {s.df.estimate_deg:.1f}° error: {np.rad2deg(wrap(s.true_bearing-np.deg2rad(s.df.estimate_deg))):.1f}°")
     
-    ax.plot(*emitter, "*", ms=10, color="red")
-    ax.plot(*estimate, "+", ms=15, mew=3, color="green")
+    ax.plot(*emitter, "*", ms=10, color="red", label="emitter")
+
+    if estimate is not None:
+        ax.plot(*estimate, "x", ms=10, mew=3, color="green", label="triangulation estimate")
+        info_box.append(f"position error: {np.linalg.norm(estimate - emitter):.1f} m")
+    else:
+        info_box.append("no fix")
+
+    ax.legend(loc="upper right", fontsize=8)
+    ax.text(0.01, 0.01, "\n".join(info_box), transform=ax.transAxes, fontsize=8, va="bottom", family="monospace",
+            bbox=dict(fc="white", ec="0.8", alpha=.85))
+    ax.set_title("Triangulation with three pseudo doppler df stations\nClick to change emitter location", fontsize=9)
+
     
 
 
 fig, ax = plt.subplots(figsize=(8.5, 7))
-fig.tight_layout()
 size = 1000
 stations = create_stations(1000)
 emitter = np.array([350, 450])
 for s in stations:
     s.set_df_bearing(emitter)
+state = {"emitter": emitter}
+
+def on_click(event):
+    state["emitter"]= np.array([event.xdata, event.ydata])
+    for s in stations:
+        s.set_df_bearing(state["emitter"])
+fig.canvas.mpl_connect("button_press_event", on_click)
 
 def update(_):
         for s in stations:
             s.run(1)
-        draw(ax, size, stations, emitter, triangulate(np.array([s.pos for s in stations]), np.deg2rad([s.df.estimate_deg for s in stations])))
-anim = FuncAnimation(fig, update, interval=1000 / 20, cache_frame_data=False)
+        draw(ax, size, stations, state["emitter"], triangulate(np.array([s.pos for s in stations]), np.deg2rad([s.df.estimate_deg for s in stations])))
+anim = FuncAnimation(fig, update, interval=100, cache_frame_data=False)
 plt.show()
 
 
