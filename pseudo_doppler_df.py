@@ -119,7 +119,7 @@ def draw(df, ax_arena, ax_plot, wave_centers, v, history=12):
     bearing_deg = np.rad2deg(bearing) % 360
     title = f"true: {bearing_deg:.1f}°"
     if est is not None:
-        error = (est - bearing_deg + 180) % 360 - 180
+        error = (bearing_deg - est + 180) % 360 - 180
         title += f"     estimated: {est:.1f}°       error: {error:.1f}°"
     ax_arena.set_title(title, fontsize=10)
 
