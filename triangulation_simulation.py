@@ -23,19 +23,10 @@ class Station:
 
 
 def triangulate(positions, bearings):
-    # positions = np.asarray(positions, float)
-    # bearings = np.asarray(bearings, float)
     n = np.stack([-np.sin(bearings), np.cos(bearings)], axis=1) # each row is the transpose of a vector perpendicular to the direction of the source
     b = np.sum(positions * n, axis=1) # b_i = p_i * n_i
     return np.linalg.solve(n.T @ n, n.T @ b) # solves the normal equation, result is the point that minimizes the distances to all three lines
 
-
-def get_fix(stations):
-    if any(s.df.bearing is None for s in stations):
-        return None, np.empty((0, 2))
-    pos = np.array([s.pos for s in stations])
-    brg = np.deg2rad([s.df.estimate_deg for s in stations])
-    return triangulate(pos, brg)
 
 def create_stations(size):
     pos = [(0, 0), (size, 0), (size/2, size)]
@@ -76,49 +67,30 @@ def draw(ax, size, stations, emitter, estimate):
 
     
 
-
-fig, ax = plt.subplots(figsize=(8.5, 7))
-size = 1000
-stations = create_stations(1000)
-emitter = np.array([350, 450])
-for s in stations:
-    s.set_df_bearing(emitter)
-state = {"emitter": emitter}
-
-def on_click(event):
-    state["emitter"]= np.array([event.xdata, event.ydata])
+def main():
+    fig, ax = plt.subplots(figsize=(8.5, 7))
+    size = 1000
+    stations = create_stations(1000)
+    emitter = np.array([350, 450])
     for s in stations:
-        s.set_df_bearing(state["emitter"])
-fig.canvas.mpl_connect("button_press_event", on_click)
+        s.set_df_bearing(emitter)
+    state = {"emitter": emitter}
 
-def update(_):
+    def on_click(event):
+        state["emitter"]= np.array([event.xdata, event.ydata])
         for s in stations:
-            s.run(1)
-        draw(ax, size, stations, state["emitter"], triangulate(np.array([s.pos for s in stations]), np.deg2rad([s.df.estimate_deg for s in stations])))
-anim = FuncAnimation(fig, update, interval=100, cache_frame_data=False)
-plt.show()
+            s.set_df_bearing(state["emitter"])
+    fig.canvas.mpl_connect("button_press_event", on_click)
+
+    def update(_):
+            for s in stations:
+                s.run(1)
+            draw(ax, size, stations, state["emitter"], triangulate(np.array([s.pos for s in stations]), np.deg2rad([s.df.estimate_deg for s in stations])))
+    anim = FuncAnimation(fig, update, interval=100, cache_frame_data=False)
+    plt.show()
 
 
-
-
-
-
-
-
-
-
-
-"""emitter = np.array([350, 450])
-stations = create_stations(1000)
-for station in stations:
-    station.set_df_bearing(emitter)
-
-for _ in range(100):
-    for station in stations:
-        station.run(1)
-
-    pos = np.array([s.pos for s in stations])
-    bear = np.deg2rad([s.df.estimate_deg for s in stations])
-    print(triangulate(pos, bear))"""
+if __name__ == "__main__":
+    main()
 
 
